@@ -414,6 +414,20 @@ pub fn run() -> Result<()> {
         });
     }
 
+    // Tray icon (StatusNotifierItem). Keep the handle alive for the lifetime
+    // of the daemon; a desktop without a tray must not prevent startup.
+    let _tray = if std::env::var_os("OUCLIP_NO_TRAY").is_some() {
+        None
+    } else {
+        match crate::tray::spawn() {
+            Ok(handle) => Some(handle),
+            Err(error) => {
+                log::warn!("tray icon unavailable: {error:#}");
+                None
+            }
+        }
+    };
+
     log::info!(
         "ouclipd {} listening on {} (db {})",
         crate::VERSION,

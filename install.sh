@@ -34,6 +34,10 @@ else
     AUTOSTART_DIR="/etc/xdg/autostart"
 fi
 
+if ! command -v cargo >/dev/null && [ -n "${SUDO_USER:-}" ] && [ "${SUDO_USER}" != root ]; then
+    OWNER_HOME="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
+    [ -x "$OWNER_HOME/.cargo/bin/cargo" ] && export PATH="$OWNER_HOME/.cargo/bin:$PATH"
+fi
 if ! command -v cargo >/dev/null && [ -x "$HOME/.cargo/bin/cargo" ]; then
     export PATH="$HOME/.cargo/bin:$PATH"
 fi
@@ -58,6 +62,7 @@ install -d "$BIN" "$SHARE/applications" "$SHARE/icons/hicolor/scalable/apps"
 install -m 755 "$SRC/target/release/ouclip" "$BIN/ouclip"
 install -m 755 "$SRC/target/release/ouclipd" "$BIN/ouclipd"
 install -m 644 "$SRC/assets/ouclip.svg" "$SHARE/icons/hicolor/scalable/apps/ouclip.svg"
+install -m 644 "$SRC/assets/ouclip-symbolic.svg" "$SHARE/icons/hicolor/scalable/apps/ouclip-symbolic.svg"
 
 sed "s|@BINDIR@|$BIN|g" "$SRC/shared/org.ouclip.OuClip.desktop.in" \
     > "$SHARE/applications/org.ouclip.OuClip.desktop"

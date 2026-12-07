@@ -1,0 +1,15 @@
+Package: ouclip
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: PatrickNoFilter <164853302+PatrickNoFilter@users.noreply.github.com>
+Installed-Size: @INSTALLED_SIZE@
+Depends: libc6
+Recommends: xdotool
+Section: utils
+Priority: optional
+Homepage: https://github.com/PatrickNoFilter/ou-clip
+Description: Clipboard history manager for OU Desktop
+ OuClip runs a small daemon that keeps a searchable history of everything
+ copied to the clipboard (text, HTML, images and file lists), with pinning,
+ tags and size limits. A popup picker, a StatusNotifier tray icon and a
+ command line client let you search the history and paste old entries back.

@@ -19,6 +19,7 @@ pub mod ipc;
 pub mod model;
 pub mod store;
 pub mod theme;
+pub mod tray;
 pub mod util;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

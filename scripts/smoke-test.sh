@@ -22,6 +22,8 @@ WORK="$(mktemp -d)"
 export XDG_RUNTIME_DIR="$WORK/run"
 export XDG_DATA_HOME="$WORK/data"
 export XDG_CONFIG_HOME="$WORK/config"
+# Do not register a tray icon in the real desktop session from a test daemon.
+export OUCLIP_NO_TRAY=1
 mkdir -p "$XDG_RUNTIME_DIR" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
 
 XVFB_PID=""

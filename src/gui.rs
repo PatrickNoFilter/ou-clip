@@ -30,17 +30,11 @@ pub fn run(quick: bool) -> Result<()> {
         [config.ui.popup_width, config.ui.popup_height]
     };
 
-    let mut viewport = egui::ViewportBuilder::default()
+    let viewport = egui::ViewportBuilder::default()
         .with_inner_size(size)
         .with_min_inner_size([340.0, 220.0])
-        .with_decorations(false)
-        .with_resizable(false)
+        .with_resizable(true)
         .with_always_on_top();
-    if config.ui.popup_at_cursor {
-        if let Some(position) = cursor_position(size) {
-            viewport = viewport.with_position(position);
-        }
-    }
 
     let options = eframe::NativeOptions {
         viewport,
@@ -54,7 +48,8 @@ pub fn run(quick: bool) -> Result<()> {
     .map_err(|error| anyhow::anyhow!("cannot open the popup: {error}"))
 }
 
-fn cursor_position(size: [f32; 2]) -> Option<[f32; 2]> {
+/// Mouse pointer position in physical pixels (X11 via xdotool).
+fn pointer_position() -> Option<(f32, f32)> {
     let output = std::process::Command::new("xdotool")
         .args(["getmouselocation", "--shell"])
         .output()
@@ -72,29 +67,47 @@ fn cursor_position(size: [f32; 2]) -> Option<[f32; 2]> {
             y = value.trim().parse::<f32>().ok();
         }
     }
-    let (x, y) = (x?, y?);
-    let (screen_w, screen_h) = display_size().unwrap_or((1920.0, 1080.0));
-    let max_x = (screen_w - size[0]).max(0.0);
-    let max_y = (screen_h - size[1]).max(0.0);
-    Some([
-        (x - size[0] * 0.5).clamp(0.0, max_x),
-        (y - 16.0).clamp(0.0, max_y),
-    ])
+    Some((x?, y?))
 }
 
-fn display_size() -> Option<(f32, f32)> {
-    let output = std::process::Command::new("xdotool")
-        .arg("getdisplaygeometry")
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
+/// Where to put the popup: at the pointer, flipped above it and clamped to the
+/// screen when there is not enough room below. Runs after the window exists so
+/// the real DPI scale and window size are known.
+fn popup_position(ctx: &egui::Context, config: &Config) -> Option<egui::Pos2> {
+    let (pointer_x, pointer_y) = pointer_position()?;
+    let scale = ctx.pixels_per_point();
+    let pointer = egui::pos2(pointer_x / scale, pointer_y / scale);
+    let (monitor, outer) = ctx.input(|input| {
+        let viewport = input.viewport();
+        (
+            viewport.monitor_size.unwrap_or(egui::vec2(1920.0, 1080.0)),
+            viewport.outer_rect.map(|rect| rect.size()),
+        )
+    });
+    // The outer rect includes the WM title bar and borders.
+    let size = outer.unwrap_or_else(|| {
+        egui::vec2(
+            config.ui.popup_width + 4.0,
+            config.ui.popup_height.min(420.0) + 34.0,
+        )
+    });
+    let margin = 8.0;
+    let panel = 40.0;
+
+    let mut x = pointer.x - size.x * 0.5;
+    let mut y = pointer.y - 16.0;
+    if y + size.y > monitor.y - margin {
+        y = pointer.y - size.y - 16.0;
     }
-    let text = String::from_utf8_lossy(&output.stdout);
-    let mut parts = text.split_whitespace();
-    let width = parts.next()?.parse().ok()?;
-    let height = parts.next()?.parse().ok()?;
-    Some((width, height))
+    let max_x = (monitor.x - size.x - margin).max(margin);
+    let min_y = panel;
+    let max_y = (monitor.y - size.y - margin).max(min_y);
+    x = x.clamp(margin, max_x);
+    y = y.clamp(min_y, max_y);
+    log::debug!(
+        "popup position: pointer={pointer:?} monitor={monitor:?} size={size:?} -> ({x}, {y})"
+    );
+    Some(egui::pos2(x, y))
 }
 
 enum Action {
@@ -121,11 +134,13 @@ struct App {
     focused_once: bool,
     search_focused_once: bool,
     scroll_to_selected: bool,
+    position_pending: bool,
 }
 
 impl App {
     fn new(cc: &eframe::CreationContext<'_>, quick: bool, config: Config, theme: Theme) -> Self {
         theme::apply(&cc.egui_ctx, &theme);
+        let position_pending = config.ui.popup_at_cursor;
         let mut app = Self {
             config,
             theme,
@@ -144,6 +159,7 @@ impl App {
             focused_once: false,
             search_focused_once: false,
             scroll_to_selected: false,
+            position_pending,
         };
         app.refresh();
         app
@@ -429,6 +445,12 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             self.focused_once = true;
         }
+        if self.position_pending {
+            self.position_pending = false;
+            if let Some(position) = popup_position(ctx, &self.config) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(position));
+            }
+        }
         if self.needs_refresh
             || self.query != self.last_query
             || self.last_refresh.elapsed() > Duration::from_secs(2)
@@ -457,12 +479,6 @@ impl eframe::App for App {
                     if !self.search_focused_once {
                         response.request_focus();
                         self.search_focused_once = true;
-                    }
-                    if ui
-                        .button(RichText::new("✕").color(self.theme.dim()))
-                        .clicked()
-                    {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     }
                 });
                 if !self.quick {

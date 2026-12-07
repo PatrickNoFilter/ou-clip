@@ -27,6 +27,8 @@ items stay available even after the popup closes.
 - **Search** across text, HTML, file names and tags.
 - **Popup picker** with keyboard navigation, image thumbnails, pin/delete
   context menu and OU Desktop theme sync (day/night mode and accent colour).
+- **Tray icon** (StatusNotifierItem) with paste menu, clipboard history,
+  clear-history and quit actions.
 - **Auto paste**: picking an entry copies it and synthesizes `Ctrl+V` in the
   window that had focus (configurable, `xdotool` by default).
 - **Sensitive content filter**: substrings such as `password` can keep items
@@ -42,6 +44,10 @@ development headers (`libx11-dev`; `libxkbcommon-dev` is not needed for X11).
 ```bash
 cargo build --release
 # binaries: target/release/ouclip and target/release/ouclipd
+
+# Debian package (needs dpkg-deb)
+./scripts/build-deb.sh
+# -> dist/ouclip_<version>_<arch>.deb
 ```
 
 ## Install

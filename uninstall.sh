@@ -29,7 +29,7 @@ fi
 
 rm -f "$PREFIX/bin/ouclip" "$PREFIX/bin/ouclipd"
 rm -f "$SHARE/applications/org.ouclip.OuClip.desktop"
-rm -f "$SHARE/icons/hicolor/scalable/apps/ouclip.svg"
+rm -f "$SHARE/icons/hicolor/scalable/apps/ouclip.svg" "$SHARE/icons/hicolor/scalable/apps/ouclip-symbolic.svg"
 rm -f "$AUTOSTART_DIR/org.ouclip.OuClip.desktop"
 
 echo "OuClip removed from $PREFIX"
