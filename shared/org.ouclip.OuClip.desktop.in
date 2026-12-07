@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=OuClip
+GenericName=Clipboard Manager
+Comment=Clipboard history for OU Desktop
+Exec=@BINDIR@/ouclip popup
+Icon=ouclip
+Terminal=false
+Categories=Utility;
+Keywords=clipboard;history;paste;copy;
+StartupNotify=false

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=OuClip daemon
+Comment=Keep clipboard history in the background
+Exec=@BINDIR@/ouclipd
+Icon=ouclip
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
