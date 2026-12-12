@@ -2,13 +2,11 @@
 //!
 //! Build: cargo build --release --bin ouclip-gtk
 //! It talks to the running daemon over the same IPC socket as the egui app.
-//! Features: searchable history, image thumbnails, pin/tag/delete menu and a
-//! StatusNotifier tray icon that can show or hide the window.
+//! Features: searchable history, image thumbnails and a pin/tag/delete menu.
+//! The tray icon belongs to the daemon, so this frontend registers none.
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use base64::Engine as _;
 use gtk::prelude::*;
@@ -19,56 +17,6 @@ use gtk::{
 
 use ouclip::ipc::{self, Request};
 use ouclip::model::ItemSummary;
-
-#[derive(Clone, Copy)]
-enum TrayCommand {
-    Toggle,
-    Quit,
-}
-
-struct GtkTray {
-    commands: Arc<Mutex<Vec<TrayCommand>>>,
-}
-
-impl ksni::Tray for GtkTray {
-    fn id(&self) -> String {
-        "org.ouclip.GtkFrontend".into()
-    }
-
-    fn title(&self) -> String {
-        "OuClip".into()
-    }
-
-    fn icon_name(&self) -> String {
-        "ouclip-symbolic".into()
-    }
-
-    fn activate(&mut self, _x: i32, _y: i32) {
-        self.commands.lock().unwrap().push(TrayCommand::Toggle);
-    }
-
-    fn menu(&self) -> Vec<ksni::menu::MenuItem<Self>> {
-        use ksni::menu::StandardItem;
-        vec![
-            StandardItem {
-                label: "Show / hide OuClip".into(),
-                activate: Box::new(|tray: &mut GtkTray| {
-                    tray.commands.lock().unwrap().push(TrayCommand::Toggle)
-                }),
-                ..Default::default()
-            }
-            .into(),
-            StandardItem {
-                label: "Quit".into(),
-                activate: Box::new(|tray: &mut GtkTray| {
-                    tray.commands.lock().unwrap().push(TrayCommand::Quit)
-                }),
-                ..Default::default()
-            }
-            .into(),
-        ]
-    }
-}
 
 fn fetch(query: &str) -> Vec<ItemSummary> {
     let request = Request::List {
@@ -169,6 +117,14 @@ impl Popup {
         head.pack_start(&title, false, false, 0);
         popup.search.set_placeholder_text(Some("Search clipboard history"));
         head.pack_start(&popup.search, true, true, 0);
+        let close = gtk::Button::from_icon_name(Some("window-close-symbolic"), gtk::IconSize::Button);
+        close.set_relief(gtk::ReliefStyle::None);
+        close.set_tooltip_text(Some("Close (Esc)"));
+        {
+            let window = popup.window.clone();
+            close.connect_clicked(move |_| window.hide());
+        }
+        head.pack_end(&close, false, false, 0);
         root.pack_start(&head, false, false, 0);
         root.pack_start(&Separator::new(Orientation::Horizontal), false, false, 0);
 
@@ -197,44 +153,6 @@ impl Popup {
             let popup = popup.clone();
             move |_, event| popup.key(event)
         });
-
-        // ---- tray icon -------------------------------------------------------
-        let commands = Arc::new(Mutex::new(Vec::new()));
-        {
-            use ksni::blocking::TrayMethods;
-            let tray = GtkTray {
-                commands: commands.clone(),
-            };
-            match tray.spawn() {
-                Ok(handle) => std::mem::forget(handle), // lives as long as the app
-                Err(error) => eprintln!("ouclip-gtk: tray icon unavailable: {error}"),
-            }
-        }
-        {
-            let popup = popup.clone();
-            glib::timeout_add_local(Duration::from_millis(250), move || {
-                let queued: Vec<TrayCommand> = commands.lock().unwrap().drain(..).collect();
-                for command in queued {
-                    match command {
-                        TrayCommand::Toggle => {
-                            if popup.window.get_visible() {
-                                popup.window.hide();
-                            } else {
-                                popup.reload();
-                                popup.window.show_all();
-                                popup.window.present();
-                                popup.search.grab_focus();
-                            }
-                        }
-                        TrayCommand::Quit => {
-                            // destroying a widget is unsafe in gtk-rs; the app exits right after
-                            unsafe { popup.window.destroy() };
-                        }
-                    }
-                }
-                glib::ControlFlow::Continue
-            });
-        }
 
         popup.reload();
         window.show_all();
@@ -456,5 +374,7 @@ fn main() -> glib::ExitCode {
             }
         });
     });
-    application.run()
+    // The tray launches "ouclip popup --quick"; GtkApplication rejects
+    // unknown options and would exit, so run with a clean argument vector.
+    application.run_with_args(&["ouclip-gtk"])
 }
