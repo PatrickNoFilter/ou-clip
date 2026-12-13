@@ -24,8 +24,20 @@ cargo build --release --locked
 rm -rf "$STAGE"
 mkdir -p "$STAGE/DEBIAN"
 
-install -Dm755 target/release/ouclip "$STAGE/usr/bin/ouclip"
+install -Dm755 target/release/ouclip "$STAGE/usr/bin/ouclip-egui"
+install -Dm755 target/release/ouclip-gtk "$STAGE/usr/bin/ouclip-gtk"
 install -Dm755 target/release/ouclipd "$STAGE/usr/bin/ouclipd"
+# popup goes to the GTK frontend, the rest of the CLI to the egui build
+cat > "$STAGE/usr/bin/ouclip" <<'DISPATCH'
+#!/bin/sh
+case "$1" in
+  popup|"")
+    exec /usr/bin/ouclip-gtk "$@" ;;
+  *)
+    exec /usr/bin/ouclip-egui "$@" ;;
+esac
+DISPATCH
+chmod 755 "$STAGE/usr/bin/ouclip"
 
 sed "s|@BINDIR@|/usr/bin|g" shared/org.ouclip.OuClip.desktop.in \
     > /tmp/ouclip-desktop.$$ 
