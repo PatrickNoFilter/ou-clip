@@ -385,6 +385,10 @@ fn main() -> glib::ExitCode {
             let mut slot = slot.borrow_mut();
             match slot.as_ref() {
                 Some(popup) => {
+                    if popup.window.is_visible() {
+                        popup.window.hide();   // second tray click closes the popup
+                        return;
+                    }
                     popup.reload();
                     popup.window.show_all();
                     popup.window.present();
