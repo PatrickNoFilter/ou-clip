@@ -54,6 +54,23 @@ fn ago(ts: i64) -> String {
 }
 
 /// Decode a stored clipboard image into a GTK thumbnail.
+/// Anchor the popup just below the tray icon (the pointer): the window is a
+/// borderless always-on-top popup, so it should hang off the panel like the
+/// Quick Panel instead of sitting in the middle of the screen.
+fn place_below_tray(window: &gtk::ApplicationWindow) {
+    let Some(display) = gdk::Display::default() else { return };
+    let Some(seat) = display.default_seat() else { return };
+    let Some(pointer) = seat.pointer() else { return };
+    let (_screen, px, py) = pointer.position();
+    let Some(monitor) = display.monitor_at_point(px, py) else { return };
+    let area = monitor.workarea(); // excludes the panel
+    let (w, h) = window.size();
+    let (w, h) = (w.max(1), h.max(1));
+    let x = (px - w / 2).clamp(area.x(), area.x() + area.width() - w);
+    let y = (py + 24).clamp(area.y(), area.y() + area.height() - h);
+    window.move_(x, y);
+}
+
 fn thumbnail(id: i64, width: u32, height: u32) -> Option<gdk_pixbuf::Pixbuf> {
     let value = ipc::request(&Request::GetImage { id }).ok()?;
     let encoded = value.as_str()?;
@@ -158,6 +175,8 @@ impl Popup {
         window.show_all();
         popup.search.grab_focus();
         window.present();
+        let window = window.clone();
+        glib::idle_add_local_once(move || place_below_tray(&window));
         popup
     }
 
@@ -370,6 +389,8 @@ fn main() -> glib::ExitCode {
                     popup.window.show_all();
                     popup.window.present();
                     popup.search.grab_focus();
+                    let window = popup.window.clone();
+                    glib::idle_add_local_once(move || place_below_tray(&window));
                 }
                 None => *slot = Some(Popup::new(application)),
             }
